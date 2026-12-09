@@ -221,15 +221,37 @@ function DeviceCard({
           </Link>
         </Button>
         <div className="flex-1" />
-        <Button
-          size="sm"
-          variant="ghost"
-          title="Issue a new pairing token"
-          onClick={() => rotate.mutate()}
-          disabled={rotate.isPending}
-        >
-          <KeyRound className="h-4 w-4" />
-        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button
+              size="sm"
+              variant="ghost"
+              title="Issue a new pairing token"
+              disabled={rotate.isPending}
+            >
+              <KeyRound className="h-4 w-4" />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Reset the token for {d.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                The phone's current token stops working immediately, so it stops reporting its
+                location until you paste the new token into Night Lock (that needs a SETTINGS code
+                from your PC). Only do this if you think the token has leaked.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => rotate.mutate()}
+              >
+                Reset token
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button size="sm" variant="ghost" title="Remove device">
