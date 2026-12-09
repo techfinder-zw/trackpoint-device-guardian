@@ -357,7 +357,9 @@ export function MapView({
       )}
       style={{ height }}
     >
-      <div ref={el} className="absolute inset-0" />
+      {/* Inline, not Tailwind's absolute/inset-0: mapbox-gl.css sets .mapboxgl-map
+          { position: relative }, which loads later, wins, and collapses the map to 0 px. */}
+      <div ref={el} style={{ position: "absolute", inset: 0 }} />
       {error && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
           <MapPinOff className="h-6 w-6" />

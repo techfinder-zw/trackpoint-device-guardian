@@ -48,7 +48,8 @@ function LiveTracking() {
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div>
-          {history.isPending ? (
+          {/* isLoading, not isPending: with no device the query is disabled, so show an empty map */}
+          {history.isLoading ? (
             <LoadingState rows={1} className="[&>*]:h-[560px]" />
           ) : history.isError ? (
             <ErrorState onRetry={() => void history.refetch()} />
@@ -76,7 +77,7 @@ function LiveTracking() {
         </div>
         <div className="space-y-6">
           <Panel title="Location details" action={device?.lostMode ? <LostModeBadge /> : undefined}>
-            {query.isPending || history.isPending ? (
+            {query.isLoading || history.isLoading ? (
               <LoadingState rows={4} />
             ) : device && current ? (
               <>
