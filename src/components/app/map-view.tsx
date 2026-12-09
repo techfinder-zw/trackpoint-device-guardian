@@ -6,10 +6,30 @@ import type { Geofence, LocationPoint } from "@/lib/data/types";
 import { MAPBOX_STYLE, MAPBOX_TOKEN_DEV } from "@/lib/config";
 import { getMapboxToken } from "@/lib/mapbox-token";
 
-// Fetched once per page load and shared by every map.
-let tokenPromise: Promise<string> | null = null;
-const loadToken = () => (tokenPromise ??= getMapboxToken().catch(() => ""));
 import { cn } from "@/lib/utils";
+
+// Fetched once per page load and shared by every map. Never hangs: a stalled or
+// failed request resolves with the reason, so the map can show it.
+let tokenPromise: Promise<{ token: string; problem?: string }> | null = null;
+const loadToken = () =>
+  (tokenPromise ??= Promise.race([
+    getMapboxToken().then(
+      (token) => ({ token }),
+      (err: unknown) => {
+        tokenPromise = null; // allow a retry on the next mount
+        return {
+          token: "",
+          problem: `the server didn't return the Mapbox token (${err instanceof Error ? err.message : String(err)})`,
+        };
+      },
+    ),
+    new Promise<{ token: string; problem: string }>((resolve) =>
+      setTimeout(() => {
+        tokenPromise = null;
+        resolve({ token: "", problem: "the server took too long to return the Mapbox token" });
+      }, 12_000),
+    ),
+  ]));
 
 export interface MapMarker {
   id: string;
@@ -76,10 +96,24 @@ export function MapView({
     if (!el.current) return;
     let cancelled = false;
     let map: MapboxMap | undefined;
+    // Whatever stage it stalls at, stop pulsing and say so.
+    const watchdog = setTimeout(() => {
+      if (!cancelled && !mapRef.current)
+        setError(
+          (prev) => prev ?? "The map didn't finish loading. Check your connection and reload.",
+        );
+    }, 25_000);
     void (async () => {
       try {
-        const token = MAPBOX_TOKEN_DEV || (await loadToken());
+        const got: { token: string; problem?: string } = MAPBOX_TOKEN_DEV
+          ? { token: MAPBOX_TOKEN_DEV }
+          : await loadToken();
+        const token = got.token;
         if (cancelled) return;
+        if (got.problem) {
+          setError(got.problem.charAt(0).toUpperCase() + got.problem.slice(1));
+          return;
+        }
         if (!token) {
           setError("Mapbox token not configured (Lovable secret MAPBOX_PUBLIC_TOKEN)");
           return;
@@ -173,11 +207,6 @@ export function MapView({
           libRef.current = mapboxgl;
           setReady(true);
         });
-        // If the style never loads, say so instead of pulsing forever.
-        const watchdog = setTimeout(() => {
-          if (!cancelled && !mapRef.current)
-            setError("The map didn't finish loading. Check your connection and reload.");
-        }, 20_000);
         map.on("load", () => clearTimeout(watchdog));
         map.on("error", (e) => {
           // HTTP/2 responses carry no status text, so read the status code too.
@@ -204,6 +233,7 @@ export function MapView({
     })();
     return () => {
       cancelled = true;
+      clearTimeout(watchdog);
       markerObjs.current.forEach((m) => m.remove());
       markerObjs.current = [];
       map?.remove();
