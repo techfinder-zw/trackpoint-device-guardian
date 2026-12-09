@@ -1,5 +1,6 @@
-// Domain model for TrackPoint. Mirrors the intended database shape (see docs/supabase-architecture.md):
+// Domain model for TrackPoint. Mirrors the database in docs/trackpoint-schema.sql:
 // one owner -> many devices -> many location points / health snapshots / security events.
+// Values a device hasn't reported yet are null, never invented.
 
 export type ConnectivityType = "wifi" | "cellular" | "offline";
 export type DeviceStatus = "online" | "idle" | "offline";
@@ -12,13 +13,15 @@ export interface Device {
   androidVersion: string;
   appVersion: string;
   status: DeviceStatus;
-  batteryPercent: number;
+  batteryPercent: number | null;
   isCharging: boolean;
-  connectivity: ConnectivityType;
-  signalStrength: number; // 0-4 bars
-  lastSyncAt: string; // ISO
+  connectivity: ConnectivityType | null;
+  signalStrength: number | null; // 0-4 bars
+  lastSyncAt: string | null; // ISO
   lastLocation: LocationPoint | null;
-  isDemo: boolean;
+  lostMode: boolean;
+  reportIntervalS: number;
+  createdAt: string;
 }
 
 export interface LocationPoint {
@@ -26,32 +29,44 @@ export interface LocationPoint {
   deviceId: string;
   lat: number;
   lng: number;
-  accuracyM: number;
+  accuracyM: number | null;
   speedKmh: number;
   recordedAt: string;
   label: string;
-  isDemo: boolean;
 }
 
 export interface HealthSnapshot {
   deviceId: string;
-  batteryPercent: number;
-  batteryHealth: "good" | "fair" | "poor";
-  temperatureC: number;
-  storageUsedGb: number;
-  storageTotalGb: number;
-  memoryUsedPct: number;
-  cpuPct: number;
-  uptimeHours: number;
+  batteryPercent: number | null;
+  batteryHealth: "good" | "fair" | "poor" | null;
+  temperatureC: number | null;
+  storageUsedGb: number | null;
+  storageTotalGb: number | null;
+  memoryUsedPct: number | null;
+  cpuPct: number | null;
+  uptimeHours: number | null;
+  recordedAt: string | null;
   batteryHistory: { time: string; value: number }[];
 }
 
 export type Severity = "info" | "warning" | "critical";
 
+export type SecurityEventType =
+  | "sim_change"
+  | "failed_unlock"
+  | "app_install"
+  | "geofence_exit"
+  | "geofence_enter"
+  | "tamper"
+  | "remote_lock"
+  | "ring"
+  | "boot"
+  | "lock_escape";
+
 export interface SecurityEvent {
   id: string;
   deviceId: string;
-  type: "sim_change" | "failed_unlock" | "app_install" | "geofence_exit" | "tamper" | "remote_lock";
+  type: SecurityEventType;
   severity: Severity;
   title: string;
   description: string;
@@ -88,4 +103,25 @@ export interface ActivityItem {
   kind: "location" | "battery" | "security" | "sync" | "geofence";
   message: string;
   at: string;
+}
+
+export type CommandType = "ring" | "lock";
+
+export interface DeviceCommand {
+  id: string;
+  deviceId: string;
+  command: CommandType;
+  status: "pending" | "delivered" | "done" | "failed";
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface GeofenceInput {
+  name: string;
+  lat: number;
+  lng: number;
+  radiusM: number;
+  alertOnEnter: boolean;
+  alertOnExit: boolean;
+  deviceIds: string[];
 }

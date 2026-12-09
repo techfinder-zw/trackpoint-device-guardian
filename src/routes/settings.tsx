@@ -1,47 +1,74 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Database, KeyRound } from "lucide-react";
-import { toast } from "sonner";
+import { Database, KeyRound, LogOut, Smartphone } from "lucide-react";
 import { pageHead } from "@/lib/seo";
-import { dataSource } from "@/lib/data/source";
+import { supabaseUrl } from "@/lib/supabase";
 import { KV, PageHeader, Panel } from "@/components/app/bits";
+import { useAuth } from "@/components/app/auth-gate";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/settings")({
-  head: () => pageHead("Settings", "Account, alerts and data settings."),
+  head: () => pageHead("Settings", "Account and data settings."),
   component: Settings,
 });
 
 function Settings() {
+  const { email, signOut } = useAuth();
+  let host = "—";
+  try {
+    host = new URL(supabaseUrl).host;
+  } catch {
+    /* not configured */
+  }
   return (
     <>
-      <PageHeader title="Settings" description="Owner account, alerts and data." />
+      <PageHeader title="Settings" description="Owner account and data." />
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="Owner profile">
-          <div className="space-y-4">
-            <div className="space-y-1.5"><Label htmlFor="name">Display name</Label><Input id="name" defaultValue="Device Owner" /></div>
-            <div className="space-y-1.5"><Label htmlFor="email">Email</Label><Input id="email" type="email" placeholder="you@example.com" /></div>
-            <Button onClick={() => toast.success("Saved locally for this session.")}>Save</Button>
-          </div>
+        <Panel
+          title={
+            <span className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4" />
+              Owner account
+            </span>
+          }
+        >
+          <KV k="Signed in as" v={email ?? "—"} />
+          <KV k="Access" v="Single owner (row-level security)" />
+          <Button variant="outline" className="mt-4" onClick={() => void signOut()}>
+            <LogOut className="mr-2 h-4 w-4" />
+            Sign out
+          </Button>
         </Panel>
-        <Panel title="Alerts">
-          {[["Low battery (below 20%)", true], ["Device goes offline", true], ["Geofence enter / exit", true], ["Security events", true], ["Weekly report email", false]].map(([l, v]) => (
-            <div key={String(l)} className="flex items-center justify-between border-b border-border py-3 last:border-0">
-              <Label htmlFor={String(l)}>{l}</Label><Switch id={String(l)} defaultChecked={Boolean(v)} />
-            </div>
-          ))}
-        </Panel>
-        <Panel title={<span className="flex items-center gap-2"><Database className="h-4 w-4" />Data source</span>}>
-          <KV k="Mode" v={dataSource.kind === "demo" ? "Demo data (synthetic)" : "Lovable Cloud"} />
+        <Panel
+          title={
+            <span className="flex items-center gap-2">
+              <Database className="h-4 w-4" />
+              Data
+            </span>
+          }
+        >
+          <KV k="Backend" v="Lovable Cloud" />
+          <KV k="Project" v={<span className="font-mono text-xs">{host}</span>} />
           <KV k="Location retention" v="30 days" />
-          <KV k="Access" v="Single owner" />
-          <p className="mt-3 text-xs text-muted-foreground">All locations shown are sample data until a real device is paired and the backend is connected.</p>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Locations, battery and health readings older than 30 days are deleted automatically.
+          </p>
         </Panel>
-        <Panel title={<span className="flex items-center gap-2"><KeyRound className="h-4 w-4" />Security</span>}>
-          <KV k="Sign-in" v="Not configured yet" />
-          <KV k="Two-factor" v="Planned" />
+        <Panel
+          title={
+            <span className="flex items-center gap-2">
+              <Smartphone className="h-4 w-4" />
+              How phones report
+            </span>
+          }
+          className="xl:col-span-2"
+        >
+          <p className="text-sm text-muted-foreground">
+            Each phone runs Night Lock with its own pairing token (Devices → Add device). It checks
+            in on its report interval, or every minute in lost mode, sending location, battery,
+            network and SIM state. Locations taken while offline are queued and uploaded at the next
+            check-in. Alerts are raised for SIM changes, geofence enter/exit, low battery and wrong
+            unlock codes.
+          </p>
         </Panel>
       </div>
     </>

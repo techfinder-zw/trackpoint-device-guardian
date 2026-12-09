@@ -17,6 +17,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { TopBar } from "@/components/app/top-bar";
 import { DeviceProvider } from "@/components/app/device-context";
+import { AuthGate } from "@/components/app/auth-gate";
 import { OfflineBanner } from "@/components/app/states";
 import { useOnline } from "@/components/app/use-online";
 
@@ -96,7 +97,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "description", content: "Private Android device tracking and security dashboard." },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "TrackPoint" },
-      { property: "og:description", content: "Private Android device tracking and security dashboard." },
+      {
+        property: "og:description",
+        content: "Private Android device tracking and security dashboard.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -107,7 +111,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
+      },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
@@ -136,21 +143,23 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <DeviceProvider>
-        <SidebarProvider>
-          <div className="flex min-h-screen w-full">
-            <AppSidebar />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <TopBar />
-              <OfflineGate />
-              <main className="flex-1 p-6 lg:p-8">
-                {/* Required: nested routes render here. */}
-                <Outlet />
-              </main>
+      <AuthGate>
+        <DeviceProvider>
+          <SidebarProvider>
+            <div className="flex min-h-screen w-full">
+              <AppSidebar />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <TopBar />
+                <OfflineGate />
+                <main className="flex-1 p-6 lg:p-8">
+                  {/* Required: nested routes render here. */}
+                  <Outlet />
+                </main>
+              </div>
             </div>
-          </div>
-        </SidebarProvider>
-      </DeviceProvider>
+          </SidebarProvider>
+        </DeviceProvider>
+      </AuthGate>
       <Toaster theme="dark" />
     </QueryClientProvider>
   );

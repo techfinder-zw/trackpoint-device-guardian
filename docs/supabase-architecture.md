@@ -1,25 +1,37 @@
-# TrackPoint — Lovable Cloud (Supabase) integration plan
+# TrackPoint — Lovable Cloud (Supabase) architecture
 
-Status: **not created yet.** The app runs on synthetic demo data (`src/lib/data/demo-data.ts`).
-Nothing below exists in a database; it is the proposed model, to be created by migration when approved.
+Schema: [`trackpoint-schema.sql`](./trackpoint-schema.sql), applied by Lovable as one migration.
 
 ## Access model
-- Single authenticated owner initially. Every row carries `owner_id uuid references auth.users`.
-- RLS on every table: `owner_id = auth.uid()`. Browser uses only the publishable key.
-- Service-role key is never used in the browser or committed.
-- Devices write via a server endpoint that verifies a per-device token (future).
+- One owner account (email + password). Every row has `owner_id`; RLS is `owner_id = auth.uid()`.
+- The browser uses only the publishable key. No service-role key anywhere.
+- Phones never sign in. Each device has a random 256-bit token (only its SHA-256 is stored).
+  The phone calls `device_checkin(p_token, p_payload)`, a `security definer` function granted to `anon`,
+  which verifies the token and writes on the device's behalf.
 
-## Proposed tables (mirror `src/lib/data/types.ts`)
-| Table | Key columns |
-| --- | --- |
-| devices | id, owner_id, name, model, android_version, app_version, last_sync_at |
-| device_status | device_id, battery_percent, is_charging, connectivity, signal_strength, reported_at |
-| location_points | id, device_id, lat, lng, accuracy_m, speed_kmh, recorded_at |
-| health_snapshots | device_id, temperature_c, storage_used_gb, storage_total_gb, memory_used_pct, cpu_pct, recorded_at |
-| security_events | id, device_id, type, severity, title, description, occurred_at, resolved |
-| geofences | id, owner_id, name, lat, lng, radius_m, alert_on_enter, alert_on_exit, active |
-| geofence_devices | geofence_id, device_id |
-| notifications | id, owner_id, device_id null, severity, title, body, created_at, read_at |
+## Tables
+| Table | Written by | Purpose |
+| --- | --- | --- |
+| devices | `register_device()`, owner (name / lost_mode / interval) , check-in | one row per phone + latest status |
+| location_points | check-in | GPS history (30-day retention) |
+| device_status | check-in | battery / network per check-in (battery chart) |
+| health_snapshots | check-in | temperature, storage, memory, uptime |
+| security_events | check-in | SIM change, geofence enter/exit, failed unlock codes, remote lock, boot |
+| notifications | check-in | warning + critical alerts, low battery |
+| geofences, geofence_devices | owner | zones; enter/exit evaluated at each check-in |
+| device_commands | owner inserts, check-in delivers + acks | `ring`, `lock` |
 
-## Swapping in
-Implement `cloudSource: TrackPointDataSource` in `src/lib/data/source.ts` and point `dataSource` at it. Pages need no changes.
+## RPCs
+- `register_device(name) -> (new_device_id, device_token)`: token shown once.
+- `rotate_device_token(device_id) -> token`: old token stops working.
+- `device_checkin(token, payload) -> {ok, device_id, name, lost_mode, interval_s, commands[]}`:
+  payload shape is documented at the top of the function. Lost mode forces `interval_s = 60`.
+
+## Phone side
+The Night Lock Android app (separate repo) runs a foreground location service that checks in on the
+returned interval, queues locations while offline, and runs `ring` / `lock` commands. A remote lock can
+only be lifted with a challenge-response code generated on the owner's PC.
+
+## Verified
+The schema and a full check-in scenario (tokens, RLS isolation, SIM change, low battery, geofence exit,
+command delivery + ack, lost mode) were run against `supabase/postgres:17.6.1` before first apply.
