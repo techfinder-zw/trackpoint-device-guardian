@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, Plus, Smartphone, Trash2 } from "lucide-react";
@@ -346,7 +347,6 @@ function TokenDialog({
   value: { name: string; token: string } | null;
   onClose: () => void;
 }) {
-  const cmd = value ? `python tools\\nightlock_code.py tracker ${value.token}` : "";
   const copy = (s: string) => {
     void navigator.clipboard.writeText(s).then(() => toast.success("Copied"));
   };
@@ -357,37 +357,40 @@ function TokenDialog({
         if (!v) onClose();
       }}
     >
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Pairing token for {value?.name}</DialogTitle>
+          <DialogTitle>Connect {value?.name}</DialogTitle>
           <DialogDescription>
-            Shown once. Only its hash is stored, so copy it now. If it's lost, issue a new one from
-            the device card.
+            In Night Lock, open <b>Anti-theft</b> and tap <b>Scan QR code</b>, then point the phone
+            at this code. It's shown once: only a hash is kept, so if you close this before
+            scanning, reset the token from the device card.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 rounded-lg bg-muted p-3 font-mono text-xs break-all">
-            <span className="flex-1">{value?.token}</span>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="Copy token"
-              onClick={() => value && copy(value.token)}
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
+        {value && (
+          <div className="flex flex-col items-center gap-4">
+            {/* White quiet zone so phone cameras read it reliably on the dark theme. */}
+            <div className="rounded-xl bg-white p-4">
+              <QRCodeSVG value={value.token} size={232} level="M" marginSize={0} />
+            </div>
+            <details className="w-full text-sm text-muted-foreground">
+              <summary className="cursor-pointer select-none">Can't scan? Copy the token</summary>
+              <div className="mt-2 flex items-center gap-2 rounded-lg bg-muted p-3 font-mono text-xs break-all text-foreground">
+                <span className="flex-1">{value.token}</span>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Copy token"
+                  onClick={() => copy(value.token)}
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+              <p className="mt-2 text-xs">
+                Paste it in Night Lock under Anti-theft › Connect with device token.
+              </p>
+            </details>
           </div>
-          <p className="text-sm text-muted-foreground">
-            With the phone on USB (in a Night Lock USB-debugging window), run this on your PC from
-            the night_lock folder:
-          </p>
-          <div className="flex items-center gap-2 rounded-lg bg-muted p-3 font-mono text-xs break-all">
-            <span className="flex-1">{cmd}</span>
-            <Button size="icon" variant="ghost" aria-label="Copy command" onClick={() => copy(cmd)}>
-              <Copy className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+        )}
         <DialogFooter>
           <Button onClick={onClose}>Done</Button>
         </DialogFooter>
