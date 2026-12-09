@@ -105,7 +105,7 @@ export interface ActivityItem {
   at: string;
 }
 
-export type CommandType = "ring" | "lock";
+export type CommandType = "ring" | "lock" | "unlock";
 
 export interface DeviceCommand {
   id: string;

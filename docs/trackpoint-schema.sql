@@ -127,7 +127,7 @@ create table public.device_commands (
   id           uuid primary key default gen_random_uuid(),
   owner_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
   device_id    uuid not null references public.devices(id) on delete cascade,
-  command      text not null check (command in ('ring', 'lock')),
+  command      text not null check (command in ('ring', 'lock', 'unlock')),
   status       text not null default 'pending' check (status in ('pending', 'delivered', 'done', 'failed')),
   created_at   timestamptz not null default now(),
   delivered_at timestamptz,

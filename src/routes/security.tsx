@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Lock, ShieldAlert, ShieldCheck, Siren, Volume2 } from "lucide-react";
+import { Check, Lock, LockOpen, ShieldAlert, ShieldCheck, Siren, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { commandsQuery, devicesQuery, securityQuery } from "@/lib/data/queries";
 import { dataSource } from "@/lib/data/source";
@@ -20,7 +20,11 @@ export const Route = createFileRoute("/security")({
   component: Security,
 });
 
-const commandLabel: Record<CommandType, string> = { ring: "Play sound", lock: "Lock device" };
+const commandLabel: Record<CommandType, string> = {
+  ring: "Play sound",
+  lock: "Lock device",
+  unlock: "Unlock device",
+};
 const statusTone = {
   pending: "text-muted-foreground",
   delivered: "text-info",
@@ -167,6 +171,15 @@ function Security() {
                   variant="outline"
                   className="w-full justify-start"
                   disabled={send.isPending}
+                  onClick={() => send.mutate("unlock")}
+                >
+                  <LockOpen className="mr-2 h-4 w-4" />
+                  Unlock device
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  disabled={send.isPending}
                   onClick={() => send.mutate("ring")}
                 >
                   <Volume2 className="mr-2 h-4 w-4" />
@@ -178,7 +191,8 @@ function Security() {
                 {device.lostMode
                   ? "within a minute"
                   : `within ${Math.round(device.reportIntervalS / 60)} min`}
-                ). A remote lock can only be lifted with a code from your PC.
+                ). Unlock lifts a remote lock only; the bedtime lock still needs a code from your
+                PC.
               </p>
               <h3 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Recent commands

@@ -8,6 +8,13 @@
       "when": 1796809741696,
       "tag": "0000_trackpoint_schema_v1",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796809741697,
+      "tag": "0001_remote_unlock",
+      "breakpoints": true
     }
   ]
 }
