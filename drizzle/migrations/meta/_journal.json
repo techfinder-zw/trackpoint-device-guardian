@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796809741696,
+      "tag": "0000_trackpoint_schema_v1",
+      "breakpoints": true
+    }
+  ]
 }
