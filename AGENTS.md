@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## TrackPoint rules
+- Pages read data only through `dataSource` (src/lib/data/source.ts) via query options in src/lib/data/queries.ts; why: swapping demo data for Lovable Cloud touches one file.
+- Demo data must stay visibly labelled (DemoBadge / map "not real GPS"); why: demo locations must never look like real GPS.
+- Every table gets owner_id + RLS `owner_id = auth.uid()`; proposed schema in docs/supabase-architecture.md, not yet created; why: single owner now, many devices per owner.
+- Selected device lives in DeviceProvider context (components/app/device-context.tsx); why: shared by top bar and every page.
+- App is dark-only (`dark` class on <html>), tokens in src/styles.css incl. success/warning/info and map-*.
