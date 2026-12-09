@@ -1,35 +1,47 @@
-// Data-source boundary. Pages depend only on this interface, so swapping the demo
-// adapter for a Lovable Cloud (Supabase) adapter later touches one file.
+// Data-source boundary. Pages depend only on this interface (reads via
+// queries.ts, writes via the mutation methods), never on Supabase directly.
 import type {
-  ActivityItem, AppNotification, Device, Geofence, HealthSnapshot, LocationPoint, SecurityEvent,
+  ActivityItem,
+  AppNotification,
+  CommandType,
+  Device,
+  DeviceCommand,
+  Geofence,
+  GeofenceInput,
+  HealthSnapshot,
+  LocationPoint,
+  SecurityEvent,
 } from "./types";
-import * as demo from "./demo-data";
+import { cloudSource } from "./cloud-source";
 
 export interface TrackPointDataSource {
-  readonly kind: "demo" | "cloud";
+  readonly kind: "cloud";
+  // reads
   listDevices(): Promise<Device[]>;
-  getHistory(deviceId: string): Promise<LocationPoint[]>;
-  getHealth(deviceId: string): Promise<HealthSnapshot>;
+  getHistory(
+    deviceId: string,
+    opts?: { sinceHours?: number; limit?: number },
+  ): Promise<LocationPoint[]>;
+  getHealth(deviceId: string): Promise<HealthSnapshot | null>;
   listSecurityEvents(): Promise<SecurityEvent[]>;
   listGeofences(): Promise<Geofence[]>;
   listNotifications(): Promise<AppNotification[]>;
   listActivity(): Promise<ActivityItem[]>;
+  listCommands(deviceId: string): Promise<DeviceCommand[]>;
+  // writes
+  registerDevice(name: string): Promise<{ deviceId: string; token: string }>;
+  rotateDeviceToken(deviceId: string): Promise<string>;
+  updateDevice(
+    deviceId: string,
+    patch: { name?: string; lostMode?: boolean; reportIntervalS?: number },
+  ): Promise<void>;
+  deleteDevice(deviceId: string): Promise<void>;
+  sendCommand(deviceId: string, command: CommandType): Promise<void>;
+  createGeofence(input: GeofenceInput): Promise<void>;
+  setGeofenceActive(id: string, active: boolean): Promise<void>;
+  deleteGeofence(id: string): Promise<void>;
+  markNotificationsRead(ids: string[]): Promise<void>;
+  resolveSecurityEvent(id: string): Promise<void>;
 }
 
-const delay = <T,>(v: T, ms = 450) => new Promise<T>((r) => setTimeout(() => r(v), ms));
-
-export const demoSource: TrackPointDataSource = {
-  kind: "demo",
-  listDevices: () => delay(demo.demoDevices()),
-  getHistory: (id) => delay(demo.demoHistory(id)),
-  getHealth: (id) => delay(demo.demoHealth(id)),
-  listSecurityEvents: () => delay(demo.demoSecurityEvents()),
-  listGeofences: () => delay(demo.demoGeofences()),
-  listNotifications: () => delay(demo.demoNotifications()),
-  listActivity: () => delay(demo.demoActivity()),
-};
-
-// TODO(cloud): implement `cloudSource` with the Supabase browser client once Lovable Cloud
-// and the schema in docs/supabase-architecture.md exist. Use only the publishable key; row-level
-// security scoped to auth.uid() enforces single-owner access. Never ship a service-role key.
-export const dataSource: TrackPointDataSource = demoSource;
+export const dataSource: TrackPointDataSource = cloudSource;
