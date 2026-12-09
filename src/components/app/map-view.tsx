@@ -84,6 +84,12 @@ export function MapView({
           setError("Mapbox token not configured (Lovable secret MAPBOX_PUBLIC_TOKEN)");
           return;
         }
+        if (!token.startsWith("pk.")) {
+          setError(
+            "MAPBOX_PUBLIC_TOKEN doesn't hold a Mapbox public token (it should start with pk.)",
+          );
+          return;
+        }
         const mapboxgl = (await import("mapbox-gl")).default;
         if (cancelled || !el.current) return;
         mapboxgl.accessToken = token;
@@ -167,10 +173,30 @@ export function MapView({
           libRef.current = mapboxgl;
           setReady(true);
         });
+        // If the style never loads, say so instead of pulsing forever.
+        const watchdog = setTimeout(() => {
+          if (!cancelled && !mapRef.current)
+            setError("The map didn't finish loading. Check your connection and reload.");
+        }, 20_000);
+        map.on("load", () => clearTimeout(watchdog));
         map.on("error", (e) => {
-          const msg = String((e as { error?: { message?: string } }).error?.message ?? "");
-          if (/token|unauthori[sz]ed|forbidden/i.test(msg))
-            setError("Mapbox rejected the access token");
+          // HTTP/2 responses carry no status text, so read the status code too.
+          const err = (e as { error?: { message?: string; status?: number } }).error;
+          const status = err?.status ?? 0;
+          const msg = String(err?.message ?? "");
+          if (status === 401 || /token|unauthori[sz]ed/i.test(msg)) {
+            setError("Mapbox rejected the access token (401). Re-check MAPBOX_PUBLIC_TOKEN.");
+          } else if (status === 403 || /forbidden/i.test(msg)) {
+            setError(
+              "Mapbox blocked this site (403). Add this site's URL to the token's allowed URLs.",
+            );
+          } else if (!mapRef.current) {
+            // Before the first load any error is fatal; afterwards (a tile hiccup) it isn't.
+            setError(
+              `Map failed to load${status ? ` (HTTP ${status})` : ""}${msg ? `: ${msg}` : ""}`,
+            );
+          }
+          console.error("[map]", err ?? e);
         });
       } catch (err) {
         setError(err instanceof Error ? err.message : "Map failed to load");
