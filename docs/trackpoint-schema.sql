@@ -447,8 +447,8 @@ revoke all on function public.device_checkin(text, jsonb) from public;
 grant execute on function public.device_checkin(text, jsonb) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- Table privileges for the signed-in owner. Lovable Cloud grants none by default, and RLS alone
--- does not open a table. These match the policies above exactly; nothing is granted to anon.
+-- Table privileges for the signed-in owner, stated explicitly so they do not depend on database
+-- defaults. They match the policies above; row-level security still limits every row to its owner.
 -- ---------------------------------------------------------------------------
 grant select, delete on public.devices to authenticated;
 grant select, delete on public.location_points to authenticated;
