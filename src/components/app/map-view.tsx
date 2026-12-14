@@ -5,7 +5,7 @@ import { Crosshair, MapPinOff } from "lucide-react";
 import type { Geofence, LocationPoint } from "@/lib/data/types";
 import { MAPBOX_STYLE, MAPBOX_TOKEN_DEV } from "@/lib/config";
 import { getMapboxToken } from "@/lib/mapbox-token";
-import { matchToRoads } from "@/lib/map-match";
+import { snapRoute } from "@/lib/map-match";
 
 import { cn } from "@/lib/utils";
 
@@ -93,6 +93,7 @@ export function MapView({
   handlers.current = { onSelect, onMapClick };
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasEstimated, setHasEstimated] = useState(false);
 
   // Create the map once.
   useEffect(() => {
@@ -177,8 +178,24 @@ export function MapView({
             id: "path-line",
             type: "line",
             source: "path",
+            filter: ["!", ["to-boolean", ["get", "estimated"]]],
             layout: { "line-cap": "round", "line-join": "round" },
             paint: { "line-color": "#6d83f2", "line-width": 3, "line-opacity": 0.7 },
+          });
+          // Road route guessed across a gap between check-ins: dashed, so it is
+          // never mistaken for recorded GPS.
+          map.addLayer({
+            id: "path-estimated",
+            type: "line",
+            source: "path",
+            filter: ["to-boolean", ["get", "estimated"]],
+            layout: { "line-join": "round" },
+            paint: {
+              "line-color": "#6d83f2",
+              "line-width": 3,
+              "line-opacity": 0.7,
+              "line-dasharray": [1.5, 1.5],
+            },
           });
           map.addSource("points", { type: "geojson", data: EMPTY });
           map.addLayer({
@@ -296,38 +313,6 @@ export function MapView({
         geometry: { type: "Polygon", coordinates: [circleRing(g.lat, g.lng, g.radiusM)] },
       })),
     });
-    // Raw line (straight segments between fixes) — shown immediately as a fallback.
-    const rawLine = path.map((p): [number, number] => [p.lng, p.lat]);
-    (map.getSource("path") as GeoJSONSource | undefined)?.setData(
-      path.length > 1
-        ? {
-            type: "Feature",
-            properties: {},
-            geometry: { type: "LineString", coordinates: rawLine },
-          }
-        : EMPTY,
-    );
-    // Then snap the trace to the road/footpath network so it reads like a real GPS track.
-    if (path.length > 1 && tokenRef.current) {
-      const reqId = ++matchReq.current;
-      // Data arrives newest-first; map matching needs chronological (oldest-first) order,
-      // with speed + time so it can pick driving (roads) vs walking (footpaths).
-      const chronological = [...path].reverse().map((p) => ({
-        lng: p.lng,
-        lat: p.lat,
-        speedKmh: p.speedKmh,
-        recordedAt: p.recordedAt,
-      }));
-      void matchToRoads(chronological, tokenRef.current).then((snapped) => {
-        if (reqId !== matchReq.current || !snapped) return; // stale response or no match
-        const src = mapRef.current?.getSource("path") as GeoJSONSource | undefined;
-        src?.setData({
-          type: "Feature",
-          properties: {},
-          geometry: { type: "LineString", coordinates: snapped },
-        });
-      });
-    }
     (map.getSource("points") as GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
       features: path.map((p) => ({
@@ -368,6 +353,42 @@ export function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, markers, path, geofences, selectedId, fitKey]);
 
+  // Draw the track along roads. Keyed on the fixes themselves, so selecting a
+  // point or a refresh that brings nothing new doesn't redraw it.
+  const pathKey = useMemo(() => path.map((p) => p.id).join(","), [path]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const reqId = ++matchReq.current;
+    const draw = (pieces: { coords: [number, number][]; estimated: boolean }[]) => {
+      (mapRef.current?.getSource("path") as GeoJSONSource | undefined)?.setData({
+        type: "FeatureCollection",
+        features: pieces.map((piece) => ({
+          type: "Feature",
+          properties: { estimated: piece.estimated },
+          geometry: { type: "LineString", coordinates: piece.coords },
+        })),
+      });
+      setHasEstimated(pieces.some((piece) => piece.estimated));
+    };
+    if (path.length < 2 || !tokenRef.current) {
+      draw([]);
+      return;
+    }
+    // Data arrives newest-first; routing needs chronological (oldest-first) order,
+    // with speed + time so it can pick driving (roads) vs walking (footpaths).
+    const chronological = [...path].reverse().map((p) => ({
+      lng: p.lng,
+      lat: p.lat,
+      speedKmh: p.speedKmh,
+      recordedAt: p.recordedAt,
+    }));
+    void snapRoute(chronological, tokenRef.current).then((pieces) => {
+      if (reqId === matchReq.current) draw(pieces ?? []);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, pathKey]);
+
   // Pan to a point picked from a list.
   useEffect(() => {
     const map = mapRef.current;
@@ -391,6 +412,12 @@ export function MapView({
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
           <MapPinOff className="h-6 w-6" />
           <p>Map unavailable: {error}</p>
+        </div>
+      )}
+      {ready && hasEstimated && (
+        <div className="absolute left-3 top-3 flex items-center gap-2 rounded-lg border border-border bg-popover/90 px-2.5 py-1.5 text-xs text-muted-foreground backdrop-blur">
+          <span className="w-6 border-t-2 border-dashed border-primary" />
+          Estimated route between check-ins
         </div>
       )}
       {!error && !ready && <div className="absolute inset-0 animate-pulse bg-muted/30" />}

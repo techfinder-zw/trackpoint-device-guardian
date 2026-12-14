@@ -36,6 +36,7 @@ use the editor.
 - Every table has owner_id + RLS `owner_id = auth.uid()`. Phones never sign in: they call `device_checkin(token, payload)` (security definer) with the publishable key; only the token's SHA-256 is stored. Never use a service-role key.
 - The whole app sits behind AuthGate (components/app/auth-gate.tsx): single owner, email + password.
 - Map is Mapbox GL (components/app/map-view.tsx), loaded client-side only. The token is never committed (GitHub push protection blocks it): production reads the Lovable secret MAPBOX_PUBLIC_TOKEN through the getMapboxToken server function (src/lib/mapbox-token.ts); local dev uses VITE_MAPBOX_ACCESS_TOKEN in .env.local.
+- Tracks are drawn through `snapRoute` (src/lib/map-match.ts): Map Matching for closely spaced fixes, Directions across gaps, and gap pieces are flagged `estimated` and drawn dashed; why: a guessed route must never look like recorded GPS.
 - Selected device lives in DeviceProvider context (components/app/device-context.tsx); why: shared by top bar and every page.
 - App is dark-only (`dark` class on <html>), tokens in src/styles.css incl. success/warning/info and map-*.
 - Lovable Cloud grants nothing on new tables by default: when applying a new part of docs/trackpoint-schema.sql, append the matching `grant ... to authenticated` lines to that file and apply them in the same migration; why: RLS policies alone leave the owner with "permission denied".

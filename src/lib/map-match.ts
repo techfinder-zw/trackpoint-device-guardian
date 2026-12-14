@@ -1,17 +1,14 @@
-// Snap a raw GPS trace to the road/path network using Mapbox's Map Matching API,
-// so a track follows streets and footpaths instead of drawing straight lines
-// between fixes.
+// Turn a raw GPS trace into a line that follows roads and paths.
 //
-// The trace is split into runs of similar movement — driving vs walking (idle is
-// folded into walking, since a stationary cluster snaps to the nearest path) — and
-// each run is matched with the profile that fits, so a journey that drives then
-// walks gets roads for the drive and footpaths for the walk. Each run falls back
-// to its raw segment if matching fails, and the whole thing returns null only if
-// nothing could be drawn.
+// Two Mapbox services are used, picked per stretch of the trace:
+// - Map Matching, where fixes are close together: it snaps the recorded trace
+//   onto the network, so the line is what the device actually travelled.
+// - Directions, where fixes are far apart (the phone was asleep or offline):
+//   Map Matching cannot bridge such gaps, so the most likely road route between
+//   the two fixes is drawn instead. Those pieces are flagged `estimated`, because
+//   the route between the fixes is a best guess, not recorded GPS.
 //
-// Note: between widely-spaced fixes the API *infers* the most likely route — it
-// looks like real GPS but a long gap is a best guess. Dense sampling on the device
-// (it reports fast while moving) is what makes it exact.
+// A stretch falls back to a straight (estimated) line only if both services fail.
 
 export type TracePoint = {
   lng: number;
@@ -20,70 +17,104 @@ export type TracePoint = {
   recordedAt?: string | null;
 };
 
-type LngLat = [number, number];
+export type LngLat = [number, number];
+export type RoutePiece = { coords: LngLat[]; estimated: boolean };
 
-const DRIVE_KMH = 12; // at/above this a run is treated as driving (roads)
-const MAX_COORDS = 100; // Mapbox Map Matching hard limit per request
-const SEARCH_RADIUS_M = 25; // GPS fuzziness allowed when snapping each fix
+type Profile = "driving" | "walking";
 
-function distM(a: TracePoint, b: TracePoint): number {
+const JITTER_M = 30; // fixes closer than this to the last kept one are GPS wobble
+const DENSE_M = 250; // legs up to this long are "recorded"; longer ones are gaps
+const LONG_LEG_M = 1000; // a gap this long is always routed as a drive
+const DRIVE_KMH = 12; // at/above this a leg is treated as driving
+const MATCH_MAX = 100; // Map Matching limit per request
+const ROUTE_MAX = 25; // Directions limit per request
+const SEARCH_RADIUS_M = 40; // GPS fuzziness allowed when snapping each fix
+
+function distM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6_371_000;
   const toRad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * toRad;
   const dLng = (b.lng - a.lng) * toRad;
-  const la1 = a.lat * toRad;
-  const la2 = b.lat * toRad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLng / 2) ** 2;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.lat * toRad) * Math.cos(b.lat * toRad) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Speed at point i: the reported GPS speed, or derived from distance/time. */
-function speedAt(pts: TracePoint[], i: number): number {
-  const p = pts[i]!;
-  if (p.speedKmh != null && p.speedKmh > 0) return p.speedKmh;
-  const prev = pts[i - 1];
-  if (i > 0 && prev && p.recordedAt && prev.recordedAt) {
-    const dt = (new Date(p.recordedAt).getTime() - new Date(prev.recordedAt).getTime()) / 1000;
-    if (dt > 0) return (distM(prev, p) / dt) * 3.6;
-  }
-  return 0;
+// Same request = same answer, so selecting a point or refreshing costs nothing.
+const cache = new Map<string, Promise<unknown>>();
+function getJson(url: string): Promise<unknown> {
+  const hit = cache.get(url);
+  if (hit) return hit;
+  if (cache.size > 400) cache.clear();
+  const req = fetch(url)
+    .then((res) => (res.ok ? (res.json() as Promise<unknown>) : null))
+    .catch(() => null)
+    .then((data) => {
+      if (data == null) cache.delete(url); // let a failure be retried
+      return data;
+    });
+  cache.set(url, req);
+  return req;
 }
 
-/** Match one same-profile run (chunked to the 100-point API limit). */
-async function matchRun(
-  run: TracePoint[],
-  profile: "driving" | "walking",
-  token: string,
-): Promise<LngLat[] | null> {
-  const chunks: TracePoint[][] = [];
-  for (let i = 0; i < run.length; i += MAX_COORDS - 1) {
-    const chunk = run.slice(i, i + MAX_COORDS);
-    if (chunk.length >= 2) chunks.push(chunk);
-    if (i + MAX_COORDS >= run.length) break;
-  }
+function chunked<T>(items: T[], max: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length - 1; i += max - 1) out.push(items.slice(i, i + max));
+  return out;
+}
+
+const coordsParam = (pts: TracePoint[]) => pts.map((p) => `${p.lng},${p.lat}`).join(";");
+const straight = (pts: TracePoint[]) => pts.map((p): LngLat => [p.lng, p.lat]);
+const append = (out: LngLat[], line: LngLat[]) => out.push(...(out.length ? line.slice(1) : line));
+
+/** Snap a dense run onto the network. Null unless every fix was matched in one piece. */
+async function matchRun(pts: TracePoint[], profile: Profile, token: string) {
   const out: LngLat[] = [];
-  for (const chunk of chunks) {
-    const pathParam = chunk.map((c) => `${c.lng},${c.lat}`).join(";");
-    const radiuses = chunk.map(() => SEARCH_RADIUS_M).join(";");
-    const url =
-      `https://api.mapbox.com/matching/v5/mapbox/${profile}/${pathParam}` +
-      `?geometries=geojson&overview=full&tidy=true&radiuses=${radiuses}` +
-      `&access_token=${encodeURIComponent(token)}`;
-    let res: Response;
-    try {
-      res = await fetch(url);
-    } catch {
-      return null;
-    }
-    if (!res.ok) return null;
-    const data: {
+  for (const chunk of chunked(pts, MATCH_MAX)) {
+    const data = (await getJson(
+      `https://api.mapbox.com/matching/v5/mapbox/${profile}/${coordsParam(chunk)}` +
+        `?geometries=geojson&overview=full&tidy=true` +
+        `&radiuses=${chunk.map(() => SEARCH_RADIUS_M).join(";")}` +
+        `&access_token=${encodeURIComponent(token)}`,
+    )) as {
       code?: string;
+      tracepoints?: unknown[];
       matchings?: { geometry?: { coordinates?: LngLat[] } }[];
-    } = await res.json();
-    if (data.code !== "Ok" || !data.matchings?.length) return null;
-    const line = data.matchings[0]?.geometry?.coordinates;
-    if (!line?.length) return null;
-    out.push(...(out.length ? line.slice(1) : line));
+    } | null;
+    const line = data?.matchings?.[0]?.geometry?.coordinates;
+    if (
+      data?.code !== "Ok" ||
+      data.matchings?.length !== 1 ||
+      !line?.length ||
+      data.tracepoints?.some((t) => t == null)
+    )
+      return null;
+    append(out, line);
+  }
+  return out.length > 1 ? out : null;
+}
+
+/** Road route through the given fixes, in order. Null if none was found. */
+async function routeRun(pts: TracePoint[], profile: Profile, token: string) {
+  const out: LngLat[] = [];
+  for (const chunk of chunked(pts, ROUTE_MAX)) {
+    const data = (await getJson(
+      `https://api.mapbox.com/directions/v5/mapbox/${profile}/${coordsParam(chunk)}` +
+        `?geometries=geojson&overview=full&access_token=${encodeURIComponent(token)}`,
+    )) as {
+      code?: string;
+      routes?: { distance?: number; geometry?: { coordinates?: LngLat[] } }[];
+    } | null;
+    const route = data?.routes?.[0];
+    const line = route?.geometry?.coordinates;
+    if (data?.code !== "Ok" || !line?.length) return null;
+    // A route many times longer than the crow-flies distance means a fix snapped
+    // to the wrong road; a wild detour is worse than a straight line.
+    let direct = 0;
+    for (let i = 1; i < chunk.length; i++) direct += distM(chunk[i - 1]!, chunk[i]!);
+    if ((route?.distance ?? 0) > direct * 5 + 2000) return null;
+    append(out, line);
   }
   return out.length > 1 ? out : null;
 }
@@ -91,41 +122,61 @@ async function matchRun(
 /**
  * @param points  fixes in chronological order (oldest first)
  * @param token   a Mapbox public token
- * @returns       snapped [lng, lat] positions, or null if nothing could be drawn
+ * @returns       line pieces in travel order, or null if there is no movement to draw
  */
-export async function matchToRoads(points: TracePoint[], token: string): Promise<LngLat[] | null> {
-  if (points.length < 2 || !token) return null;
+export async function snapRoute(points: TracePoint[], token: string): Promise<RoutePiece[] | null> {
+  if (!token) return null;
+  // Drop GPS wobble: a phone lying still reports a cloud of fixes, not a journey.
+  const pts: TracePoint[] = [];
+  for (const p of points) {
+    const last = pts[pts.length - 1];
+    if (!last || distM(last, p) >= JITTER_M) pts.push(p);
+  }
+  if (pts.length < 2) return null;
 
-  // Classify each point as driving or not, then group consecutive same-mode runs.
-  const driving = points.map((_, i) => speedAt(points, i) >= DRIVE_KMH);
-  if (points.length > 1) driving[0] = driving[1]!; // first fix has no speed of its own
-
-  const runs: { driving: boolean; pts: TracePoint[] }[] = [];
-  points.forEach((pt, i) => {
-    const last = runs[runs.length - 1];
-    if (last && last.driving === driving[i]) last.pts.push(pt);
-    else runs.push({ driving: driving[i]!, pts: [pt] });
-  });
-  // Absorb single-point runs (brief GPS blips) into the previous run.
-  for (let i = 1; i < runs.length; i++) {
-    if (runs[i]!.pts.length === 1) {
-      runs[i - 1]!.pts.push(...runs[i]!.pts);
-      runs.splice(i, 1);
-      i--;
+  // Describe each leg between consecutive fixes.
+  const legs = pts.slice(1).map((b, i) => {
+    const a = pts[i]!;
+    const d = distM(a, b);
+    let kmh = b.speedKmh ?? 0;
+    if (!(kmh > 0) && a.recordedAt && b.recordedAt) {
+      const dt = (new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime()) / 1000;
+      if (dt > 0) kmh = (d / dt) * 3.6;
     }
-  }
+    return { dense: d <= DENSE_M, driving: d > LONG_LEG_M || kmh >= DRIVE_KMH };
+  });
+  // A single close-together leg is not a trace worth matching: route it.
+  const kind = legs.map((l, i) =>
+    l.dense && (legs[i - 1]?.dense || legs[i + 1]?.dense) ? "match" : "route",
+  );
 
-  const out: LngLat[] = [];
-  let prevLast: TracePoint | null = null;
-  for (const run of runs) {
-    // Overlap one point with the previous run so the pieces join seamlessly.
-    const seg = prevLast ? [prevLast, ...run.pts] : run.pts;
-    prevLast = run.pts[run.pts.length - 1] ?? prevLast;
-    if (seg.length < 2) continue;
-    const matched = await matchRun(seg, run.driving ? "driving" : "walking", token);
-    const piece: LngLat[] = matched ?? seg.map((p): LngLat => [p.lng, p.lat]);
-    out.push(...(out.length ? piece.slice(1) : piece));
-  }
+  // Group consecutive legs that are handled the same way.
+  const sections: { match: boolean; driving: boolean; from: number; to: number }[] = [];
+  legs.forEach((l, i) => {
+    const match = kind[i] === "match";
+    const last = sections[sections.length - 1];
+    if (last && last.match === match && (match || last.driving === l.driving)) last.to = i + 1;
+    else sections.push({ match, driving: l.driving, from: i, to: i + 1 });
+  });
 
-  return out.length > 1 ? out : null;
+  const pieces: RoutePiece[] = [];
+  for (const s of sections) {
+    const run = pts.slice(s.from, s.to + 1);
+    const runLegs = legs.slice(s.from, s.to);
+    const driving = s.match
+      ? runLegs.filter((l) => l.driving).length * 2 > runLegs.length
+      : s.driving;
+    const profile: Profile = driving ? "driving" : "walking";
+    let coords: LngLat[] | null = s.match ? await matchRun(run, profile, token) : null;
+    coords ??= await routeRun(run, profile, token);
+    if (!coords && !driving) coords = await routeRun(run, "driving", token);
+    const gap = runLegs.some((l) => !l.dense);
+    const estimated = gap || !coords;
+    coords ??= straight(run);
+    // Keep the line unbroken where one piece ends on a different road than the next starts.
+    const prevEnd = pieces[pieces.length - 1]?.coords.at(-1);
+    if (prevEnd) coords = [prevEnd, ...coords];
+    pieces.push({ coords, estimated });
+  }
+  return pieces;
 }
