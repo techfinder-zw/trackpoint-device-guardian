@@ -251,11 +251,17 @@ export function MapView({
           }
         : EMPTY,
     );
-    // Then snap the trace to the road network so it reads like a real GPS track.
+    // Then snap the trace to the road/footpath network so it reads like a real GPS track.
     if (path.length > 1 && tokenRef.current) {
       const reqId = ++matchReq.current;
-      // Data arrives newest-first; map matching needs chronological (oldest-first) order.
-      const chronological = [...rawLine].reverse();
+      // Data arrives newest-first; map matching needs chronological (oldest-first) order,
+      // with speed + time so it can pick driving (roads) vs walking (footpaths).
+      const chronological = [...path].reverse().map((p) => ({
+        lng: p.lng,
+        lat: p.lat,
+        speedKmh: p.speedKmh,
+        recordedAt: p.recordedAt,
+      }));
       void matchToRoads(chronological, tokenRef.current).then((snapped) => {
         if (reqId !== matchReq.current || !snapped) return; // stale response or no match
         const src = mapRef.current?.getSource("path") as GeoJSONSource | undefined;
