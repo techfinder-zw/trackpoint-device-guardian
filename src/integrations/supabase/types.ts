@@ -14,6 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
+      device_apps: {
+        Row: {
+          captured_at: string
+          device_id: string
+          id: string
+          installed_at: string | null
+          label: string
+          owner_id: string
+          package_name: string
+          system: boolean
+          version: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          captured_at?: string
+          device_id: string
+          id?: string
+          installed_at?: string | null
+          label?: string
+          owner_id: string
+          package_name: string
+          system?: boolean
+          version?: string | null
+        }
+        Update: {
+          captured_at?: string
+          device_id?: string
+          id?: string
+          installed_at?: string | null
+          label?: string
+          owner_id?: string
+          package_name?: string
+          system?: boolean
+          version?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_apps_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       device_commands: {
         Row: {
           command: string
@@ -56,6 +101,54 @@ export type Database = {
           },
         ]
       }
+      device_data_usage: {
+        Row: {
+          captured_at: string
+          device_id: string
+          id: string
+          label: string
+          owner_id: string
+          package_name: string
+          period_end: string
+          period_start: string
+          rx_bytes: number
+          tx_bytes: number
+        }
+        ComputedFields: never
+        Insert: {
+          captured_at?: string
+          device_id: string
+          id?: string
+          label?: string
+          owner_id: string
+          package_name: string
+          period_end: string
+          period_start: string
+          rx_bytes?: number
+          tx_bytes?: number
+        }
+        Update: {
+          captured_at?: string
+          device_id?: string
+          id?: string
+          label?: string
+          owner_id?: string
+          package_name?: string
+          period_end?: string
+          period_start?: string
+          rx_bytes?: number
+          tx_bytes?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_data_usage_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       device_status: {
         Row: {
           battery_percent: number | null
@@ -91,6 +184,51 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "device_status_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      device_web_activity: {
+        Row: {
+          category: string | null
+          device_id: string
+          host: string
+          id: string
+          occurred_at: string
+          owner_id: string
+          seconds: number
+          title: string | null
+          visits: number
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          device_id: string
+          host: string
+          id?: string
+          occurred_at?: string
+          owner_id: string
+          seconds?: number
+          title?: string | null
+          visits?: number
+        }
+        Update: {
+          category?: string | null
+          device_id?: string
+          host?: string
+          id?: string
+          occurred_at?: string
+          owner_id?: string
+          seconds?: number
+          title?: string | null
+          visits?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_web_activity_device_id_fkey"
             columns: ["device_id"]
             isOneToOne: false
             referencedRelation: "devices"
@@ -370,6 +508,28 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      owner_plans: {
+        Row: {
+          owner_id: string
+          plan: string
+          trial_ends_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          owner_id?: string
+          plan?: string
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          owner_id?: string
+          plan?: string
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       security_events: {
         Row: {

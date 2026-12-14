@@ -541,3 +541,8 @@ grant select, insert, update on public.owner_plans to authenticated;
 create policy "owner reads apps"  on public.device_apps         for select to authenticated using (owner_id = auth.uid());
 create policy "owner reads usage" on public.device_data_usage   for select to authenticated using (owner_id = auth.uid());
 create policy "owner reads web"   on public.device_web_activity for select to authenticated using (owner_id = auth.uid());
+
+-- Read privileges for the signed-in owner on the monitoring tables (match the policies above; nothing to anon).
+grant select on public.device_apps to authenticated;
+grant select on public.device_data_usage to authenticated;
+grant select on public.device_web_activity to authenticated;

@@ -22,6 +22,13 @@
       "when": 1797167567524,
       "tag": "0002_trackpoint_owner_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797238819082,
+      "tag": "0003_trackpoint_v2_plans_monitoring",
+      "breakpoints": true
     }
   ]
 }
