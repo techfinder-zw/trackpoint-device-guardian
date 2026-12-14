@@ -7,13 +7,17 @@ import type {
   ActivityItem,
   AppNotification,
   ConnectivityType,
+  DataUsageEntry,
   Device,
   DeviceCommand,
   Geofence,
   HealthSnapshot,
+  InstalledApp,
   LocationPoint,
   SecurityEvent,
+  WebActivityEntry,
 } from "./types";
+import { TRIAL_DAYS, type OwnerPlan } from "@/lib/plan";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- untyped rows from PostgREST, mapped below */
 
@@ -366,5 +370,103 @@ export const cloudSource: TrackPointDataSource = {
   async resolveSecurityEvent(id) {
     const sb = requireSupabase();
     check(await sb.from("security_events").update({ resolved: true }).eq("id", id));
+  },
+
+  // --- subscription / tiers ------------------------------------------------
+
+  async getPlan() {
+    const sb = requireSupabase();
+    const row = check(
+      await sb.from("owner_plans").select("plan, trial_ends_at, updated_at").maybeSingle(),
+    ) as any;
+    if (!row) return { plan: "free_trial", trialEndsAt: null, updatedAt: null } satisfies OwnerPlan;
+    return {
+      plan: row.plan,
+      trialEndsAt: row.trial_ends_at,
+      updatedAt: row.updated_at,
+    } satisfies OwnerPlan;
+  },
+
+  async setPlan(plan) {
+    const sb = requireSupabase();
+    const { data } = await sb.auth.getUser();
+    const uid = data.user?.id;
+    if (!uid) throw new Error("Not signed in.");
+    const patch: Record<string, unknown> = {
+      owner_id: uid,
+      plan,
+      updated_at: new Date().toISOString(),
+    };
+    // Picking the free plan (re)starts the trial window.
+    if (plan === "free_trial") {
+      patch["trial_ends_at"] = new Date(Date.now() + TRIAL_DAYS * 86_400_000).toISOString();
+    }
+    check(await sb.from("owner_plans").upsert(patch, { onConflict: "owner_id" }));
+  },
+
+  // --- monitoring (Advanced tier) ------------------------------------------
+
+  async listApps(deviceId) {
+    if (!deviceId) return [];
+    const sb = requireSupabase();
+    const rows = check(
+      await sb.from("device_apps").select("*").eq("device_id", deviceId).order("label"),
+    ) as any[];
+    return rows.map((r): InstalledApp => ({
+      id: r.id,
+      deviceId: r.device_id,
+      packageName: r.package_name,
+      label: r.label || r.package_name,
+      system: Boolean(r.system),
+      version: r.version ?? null,
+      installedAt: r.installed_at ?? null,
+      capturedAt: r.captured_at,
+    }));
+  },
+
+  async listDataUsage(deviceId) {
+    if (!deviceId) return [];
+    const sb = requireSupabase();
+    const rows = check(
+      await sb
+        .from("device_data_usage")
+        .select("*")
+        .eq("device_id", deviceId)
+        .order("captured_at", { ascending: false })
+        .limit(500),
+    ) as any[];
+    return rows.map((r): DataUsageEntry => ({
+      id: r.id,
+      deviceId: r.device_id,
+      packageName: r.package_name,
+      label: r.label || r.package_name,
+      rxBytes: Number(r.rx_bytes ?? 0),
+      txBytes: Number(r.tx_bytes ?? 0),
+      periodStart: r.period_start,
+      periodEnd: r.period_end,
+    }));
+  },
+
+  async listWebActivity(deviceId) {
+    if (!deviceId) return [];
+    const sb = requireSupabase();
+    const rows = check(
+      await sb
+        .from("device_web_activity")
+        .select("*")
+        .eq("device_id", deviceId)
+        .order("occurred_at", { ascending: false })
+        .limit(500),
+    ) as any[];
+    return rows.map((r): WebActivityEntry => ({
+      id: r.id,
+      deviceId: r.device_id,
+      host: r.host,
+      title: r.title ?? null,
+      category: r.category ?? null,
+      visits: Number(r.visits ?? 0),
+      seconds: Number(r.seconds ?? 0),
+      occurredAt: r.occurred_at,
+    }));
   },
 };

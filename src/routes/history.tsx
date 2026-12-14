@@ -18,9 +18,15 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
+import { FeatureGate } from "@/components/app/plan";
+
 export const Route = createFileRoute("/history")({
   head: () => pageHead("Location History", "Past locations recorded for the selected device."),
-  component: History,
+  component: () => (
+    <FeatureGate need="standard">
+      <History />
+    </FeatureGate>
+  ),
 });
 
 function History() {

@@ -16,9 +16,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
+import { FeatureGate } from "@/components/app/plan";
+
 export const Route = createFileRoute("/geofences")({
   head: () => pageHead("Geofences", "Zones that alert you when a device enters or leaves."),
-  component: Geofences,
+  component: () => (
+    <FeatureGate need="standard">
+      <Geofences />
+    </FeatureGate>
+  ),
 });
 
 interface Draft {

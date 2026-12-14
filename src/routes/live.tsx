@@ -13,9 +13,15 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
+import { FeatureGate } from "@/components/app/plan";
+
 export const Route = createFileRoute("/live")({
   head: () => pageHead("Live Tracking", "Follow the selected device on the map."),
-  component: LiveTracking,
+  component: () => (
+    <FeatureGate need="standard">
+      <LiveTracking />
+    </FeatureGate>
+  ),
 });
 
 function LiveTracking() {

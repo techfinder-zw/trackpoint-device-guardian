@@ -55,3 +55,30 @@ export const commandsQuery = (id: string) =>
     refetchInterval: 10_000,
     enabled: Boolean(id),
   });
+
+// subscription / tiers
+export const planQuery = queryOptions({
+  queryKey: ["plan"],
+  queryFn: () => dataSource.getPlan(),
+  staleTime: 60_000,
+});
+
+// monitoring (Advanced tier)
+export const appsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["apps", id],
+    queryFn: () => dataSource.listApps(id),
+    enabled: Boolean(id),
+  });
+export const dataUsageQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["data-usage", id],
+    queryFn: () => dataSource.listDataUsage(id),
+    enabled: Boolean(id),
+  });
+export const webActivityQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["web-activity", id],
+    queryFn: () => dataSource.listWebActivity(id),
+    enabled: Boolean(id),
+  });

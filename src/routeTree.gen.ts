@@ -10,19 +10,34 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppsRouteImport } from './routes/apps'
+import { Route as DataUsageRouteImport } from './routes/data-usage'
 import { Route as DevicesRouteImport } from './routes/devices'
 import { Route as GeofencesRouteImport } from './routes/geofences'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LiveRouteImport } from './routes/live'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as PlansRouteImport } from './routes/plans'
+import { Route as RealtimeRouteImport } from './routes/realtime'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as WebActivityRouteImport } from './routes/web-activity'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsRoute = AppsRouteImport.update({
+  id: '/apps',
+  path: '/apps',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DataUsageRoute = DataUsageRouteImport.update({
+  id: '/data-usage',
+  path: '/data-usage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevicesRoute = DevicesRouteImport.update({
@@ -55,6 +70,16 @@ const NotificationsRoute = NotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlansRoute = PlansRouteImport.update({
+  id: '/plans',
+  path: '/plans',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RealtimeRoute = RealtimeRouteImport.update({
+  id: '/realtime',
+  path: '/realtime',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -70,94 +95,134 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WebActivityRoute = WebActivityRouteImport.update({
+  id: '/web-activity',
+  path: '/web-activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/apps': typeof AppsRoute
+  '/data-usage': typeof DataUsageRoute
   '/devices': typeof DevicesRoute
   '/geofences': typeof GeofencesRoute
   '/health': typeof HealthRoute
   '/history': typeof HistoryRoute
   '/live': typeof LiveRoute
   '/notifications': typeof NotificationsRoute
+  '/plans': typeof PlansRoute
+  '/realtime': typeof RealtimeRoute
   '/reports': typeof ReportsRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
+  '/web-activity': typeof WebActivityRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/apps': typeof AppsRoute
+  '/data-usage': typeof DataUsageRoute
   '/devices': typeof DevicesRoute
   '/geofences': typeof GeofencesRoute
   '/health': typeof HealthRoute
   '/history': typeof HistoryRoute
   '/live': typeof LiveRoute
   '/notifications': typeof NotificationsRoute
+  '/plans': typeof PlansRoute
+  '/realtime': typeof RealtimeRoute
   '/reports': typeof ReportsRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
+  '/web-activity': typeof WebActivityRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/apps': typeof AppsRoute
+  '/data-usage': typeof DataUsageRoute
   '/devices': typeof DevicesRoute
   '/geofences': typeof GeofencesRoute
   '/health': typeof HealthRoute
   '/history': typeof HistoryRoute
   '/live': typeof LiveRoute
   '/notifications': typeof NotificationsRoute
+  '/plans': typeof PlansRoute
+  '/realtime': typeof RealtimeRoute
   '/reports': typeof ReportsRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
+  '/web-activity': typeof WebActivityRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/apps'
+    | '/data-usage'
     | '/devices'
     | '/geofences'
     | '/health'
     | '/history'
     | '/live'
     | '/notifications'
+    | '/plans'
+    | '/realtime'
     | '/reports'
     | '/security'
     | '/settings'
+    | '/web-activity'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/apps'
+    | '/data-usage'
     | '/devices'
     | '/geofences'
     | '/health'
     | '/history'
     | '/live'
     | '/notifications'
+    | '/plans'
+    | '/realtime'
     | '/reports'
     | '/security'
     | '/settings'
+    | '/web-activity'
   id:
     | '__root__'
     | '/'
+    | '/apps'
+    | '/data-usage'
     | '/devices'
     | '/geofences'
     | '/health'
     | '/history'
     | '/live'
     | '/notifications'
+    | '/plans'
+    | '/realtime'
     | '/reports'
     | '/security'
     | '/settings'
+    | '/web-activity'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppsRoute: typeof AppsRoute
+  DataUsageRoute: typeof DataUsageRoute
   DevicesRoute: typeof DevicesRoute
   GeofencesRoute: typeof GeofencesRoute
   HealthRoute: typeof HealthRoute
   HistoryRoute: typeof HistoryRoute
   LiveRoute: typeof LiveRoute
   NotificationsRoute: typeof NotificationsRoute
+  PlansRoute: typeof PlansRoute
+  RealtimeRoute: typeof RealtimeRoute
   ReportsRoute: typeof ReportsRoute
   SecurityRoute: typeof SecurityRoute
   SettingsRoute: typeof SettingsRoute
+  WebActivityRoute: typeof WebActivityRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -167,6 +232,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps': {
+      id: '/apps'
+      path: '/apps'
+      fullPath: '/apps'
+      preLoaderRoute: typeof AppsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/data-usage': {
+      id: '/data-usage'
+      path: '/data-usage'
+      fullPath: '/data-usage'
+      preLoaderRoute: typeof DataUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/devices': {
@@ -211,6 +290,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plans': {
+      id: '/plans'
+      path: '/plans'
+      fullPath: '/plans'
+      preLoaderRoute: typeof PlansRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/realtime': {
+      id: '/realtime'
+      path: '/realtime'
+      fullPath: '/realtime'
+      preLoaderRoute: typeof RealtimeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reports': {
       id: '/reports'
       path: '/reports'
@@ -232,20 +325,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/web-activity': {
+      id: '/web-activity'
+      path: '/web-activity'
+      fullPath: '/web-activity'
+      preLoaderRoute: typeof WebActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppsRoute: AppsRoute,
+  DataUsageRoute: DataUsageRoute,
   DevicesRoute: DevicesRoute,
   GeofencesRoute: GeofencesRoute,
   HealthRoute: HealthRoute,
   HistoryRoute: HistoryRoute,
   LiveRoute: LiveRoute,
   NotificationsRoute: NotificationsRoute,
+  PlansRoute: PlansRoute,
+  RealtimeRoute: RealtimeRoute,
   ReportsRoute: ReportsRoute,
   SecurityRoute: SecurityRoute,
   SettingsRoute: SettingsRoute,
+  WebActivityRoute: WebActivityRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

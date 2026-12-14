@@ -18,10 +18,16 @@ import { fmtVal, KV, PageHeader, Panel, StatCard } from "@/components/app/bits";
 import { EmptyState, QueryView } from "@/components/app/states";
 import { Progress } from "@/components/ui/progress";
 
+import { FeatureGate } from "@/components/app/plan";
+
 export const Route = createFileRoute("/health")({
   head: () =>
     pageHead("Device Health", "Battery, storage, memory and temperature for the selected device."),
-  component: Health,
+  component: () => (
+    <FeatureGate need="standard">
+      <Health />
+    </FeatureGate>
+  ),
 });
 
 function Health() {
