@@ -5,6 +5,7 @@ import { Crosshair, MapPinOff } from "lucide-react";
 import type { Geofence, LocationPoint } from "@/lib/data/types";
 import { MAPBOX_STYLE, MAPBOX_TOKEN_DEV } from "@/lib/config";
 import { getMapboxToken } from "@/lib/mapbox-token";
+import { matchToRoads } from "@/lib/map-match";
 
 import { cn } from "@/lib/utils";
 
@@ -86,6 +87,8 @@ export function MapView({
   const libRef = useRef<typeof import("mapbox-gl").default | null>(null);
   const markerObjs = useRef<Marker[]>([]);
   const lastFit = useRef("");
+  const tokenRef = useRef("");
+  const matchReq = useRef(0);
   const handlers = useRef({ onSelect, onMapClick });
   handlers.current = { onSelect, onMapClick };
   const [ready, setReady] = useState(false);
@@ -127,6 +130,7 @@ export function MapView({
         const mapboxgl = (await import("mapbox-gl")).default;
         if (cancelled || !el.current) return;
         mapboxgl.accessToken = token;
+        tokenRef.current = token;
         map = new mapboxgl.Map({
           container: el.current,
           style: MAPBOX_STYLE,
@@ -292,15 +296,32 @@ export function MapView({
         geometry: { type: "Polygon", coordinates: [circleRing(g.lat, g.lng, g.radiusM)] },
       })),
     });
+    // Raw line (straight segments between fixes) — shown immediately as a fallback.
+    const rawLine = path.map((p): [number, number] => [p.lng, p.lat]);
     (map.getSource("path") as GeoJSONSource | undefined)?.setData(
       path.length > 1
         ? {
             type: "Feature",
             properties: {},
-            geometry: { type: "LineString", coordinates: path.map((p) => [p.lng, p.lat]) },
+            geometry: { type: "LineString", coordinates: rawLine },
           }
         : EMPTY,
     );
+    // Then snap the trace to the road network so it reads like a real GPS track.
+    if (path.length > 1 && tokenRef.current) {
+      const reqId = ++matchReq.current;
+      // Data arrives newest-first; map matching needs chronological (oldest-first) order.
+      const chronological = [...rawLine].reverse();
+      void matchToRoads(chronological, tokenRef.current).then((snapped) => {
+        if (reqId !== matchReq.current || !snapped) return; // stale response or no match
+        const src = mapRef.current?.getSource("path") as GeoJSONSource | undefined;
+        src?.setData({
+          type: "Feature",
+          properties: {},
+          geometry: { type: "LineString", coordinates: snapped },
+        });
+      });
+    }
     (map.getSource("points") as GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
       features: path.map((p) => ({
