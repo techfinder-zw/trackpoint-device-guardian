@@ -4,14 +4,18 @@ import type {
   ActivityItem,
   AppNotification,
   CommandType,
+  DataUsageEntry,
   Device,
   DeviceCommand,
   Geofence,
   GeofenceInput,
   HealthSnapshot,
+  InstalledApp,
   LocationPoint,
   SecurityEvent,
+  WebActivityEntry,
 } from "./types";
+import type { OwnerPlan, Plan } from "@/lib/plan";
 import { cloudSource } from "./cloud-source";
 
 export interface TrackPointDataSource {
@@ -28,6 +32,13 @@ export interface TrackPointDataSource {
   listNotifications(): Promise<AppNotification[]>;
   listActivity(): Promise<ActivityItem[]>;
   listCommands(deviceId: string): Promise<DeviceCommand[]>;
+  // subscription / tiers
+  getPlan(): Promise<OwnerPlan>;
+  setPlan(plan: Plan): Promise<void>;
+  // monitoring (Advanced tier)
+  listApps(deviceId: string): Promise<InstalledApp[]>;
+  listDataUsage(deviceId: string): Promise<DataUsageEntry[]>;
+  listWebActivity(deviceId: string): Promise<WebActivityEntry[]>;
   // writes
   registerDevice(name: string): Promise<{ deviceId: string; token: string }>;
   rotateDeviceToken(deviceId: string): Promise<string>;

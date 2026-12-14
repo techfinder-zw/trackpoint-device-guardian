@@ -9,9 +9,15 @@ import { useSelectedDevice } from "@/components/app/device-context";
 import { PageHeader, Panel, StatCard } from "@/components/app/bits";
 import { EmptyState, QueryView } from "@/components/app/states";
 
+import { FeatureGate } from "@/components/app/plan";
+
 export const Route = createFileRoute("/reports")({
   head: () => pageHead("Reports", "Weekly movement and security summaries."),
-  component: Reports,
+  component: () => (
+    <FeatureGate need="standard">
+      <Reports />
+    </FeatureGate>
+  ),
 });
 
 function distanceM(a: LocationPoint, b: LocationPoint) {

@@ -125,3 +125,40 @@ export interface GeofenceInput {
   alertOnExit: boolean;
   deviceIds: string[];
 }
+
+// --- Activity & monitoring (Advanced tier) --------------------------------
+// Reported by the device for devices the owner owns or manages. Empty until
+// the Android app's monitoring collection ships; pages show "no data yet".
+
+export interface InstalledApp {
+  id: string;
+  deviceId: string;
+  packageName: string;
+  label: string;
+  system: boolean;
+  version: string | null;
+  installedAt: string | null;
+  capturedAt: string;
+}
+
+export interface DataUsageEntry {
+  id: string;
+  deviceId: string;
+  packageName: string;
+  label: string;
+  rxBytes: number; // received (download)
+  txBytes: number; // transmitted (upload)
+  periodStart: string;
+  periodEnd: string;
+}
+
+export interface WebActivityEntry {
+  id: string;
+  deviceId: string;
+  host: string;
+  title: string | null;
+  category: string | null;
+  visits: number;
+  seconds: number; // foreground time on the site
+  occurredAt: string;
+}

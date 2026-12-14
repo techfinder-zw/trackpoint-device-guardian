@@ -15,9 +15,15 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
+import { FeatureGate } from "@/components/app/plan";
+
 export const Route = createFileRoute("/security")({
   head: () => pageHead("Security Centre", "Security events and remote actions for your devices."),
-  component: Security,
+  component: () => (
+    <FeatureGate need="standard">
+      <Security />
+    </FeatureGate>
+  ),
 });
 
 const commandLabel: Record<CommandType, string> = { ring: "Play sound", lock: "Lock device" };
